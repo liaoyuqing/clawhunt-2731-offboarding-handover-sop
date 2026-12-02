@@ -1,0 +1,593 @@
+{
+  "sop_id": "SOP-HR-OFFBOARD-019",
+  "version": "1.0.0",
+  "title": "会员空间平台 · 员工离职交接 SOP",
+  "timezone": "Asia/Shanghai",
+  "effective_date": "2026-12-02",
+  "deadline": {
+    "working_days": 3,
+    "hours_per_working_day": 8,
+    "total_hours": 24,
+    "start_event": "hr_offboarding_confirmed",
+    "start_rule": "next_calendar_day_00_00",
+    "cutoff_local_time": "18:00",
+    "calendar": {
+      "exclude_weekend_days": [
+        "SAT",
+        "SUN"
+      ],
+      "holidays_param": "holidays[]：法定节假日，按调用方传入的日期列表排除，平台不内置节假日表",
+      "makeup_workdays_param": "makeup_workdays[]：调休补班日，优先级高于周末与节假日判定",
+      "timezone_note": "中国无夏令时，统一按固定 UTC+8 计算，不接受其他时区输入"
+    }
+  },
+  "roles": [
+    {
+      "id": "handover_from",
+      "name": "交出人",
+      "kind": "employee",
+      "responsibilities": [
+        "整理并提交六类交接清单",
+        "执行或配合系统批量转移",
+        "回答接收人核对中的疑问",
+        "第一顺位签署交接确认单"
+      ]
+    },
+    {
+      "id": "handover_to",
+      "name": "接收人",
+      "kind": "employee",
+      "responsibilities": [
+        "逐类核对条数与金额",
+        "完成接收人确认动作",
+        "承接交接后的经营动作",
+        "第二顺位签署交接确认单"
+      ]
+    },
+    {
+      "id": "supervisor",
+      "name": "主管",
+      "kind": "internal",
+      "responsibilities": [
+        "指定接收人并裁决争议项",
+        "代管超时未完成项",
+        "第三顺位签署并终审确认单"
+      ]
+    },
+    {
+      "id": "hrbp",
+      "name": "HRBP",
+      "kind": "internal",
+      "responsibilities": [
+        "发起交接单并写入截止时刻",
+        "监控时限、审批延期、归档"
+      ]
+    },
+    {
+      "id": "it_admin",
+      "name": "系统管理员",
+      "kind": "internal",
+      "responsibilities": [
+        "账号冻结与权限回收",
+        "批量转移的技术支持与失败重试"
+      ]
+    },
+    {
+      "id": "kb_admin",
+      "name": "知识库管理员",
+      "kind": "internal",
+      "responsibilities": [
+        "知识库文档抽检确认",
+        "无主文档临时托管"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "member_enterprise",
+      "order": 1,
+      "name": "负责的会员企业",
+      "scope": "member_enterprise.owner_id = 交出人 且 deleted_at 为空，含已签约、续约中、待续约",
+      "baseline_source": "member_enterprise 表按 owner_id 计数"
+    },
+    {
+      "id": "lead_opportunity",
+      "order": 2,
+      "name": "未结线索与商机",
+      "scope": "lead.status ∈ {new, following} 且 owner_id = 交出人；opportunity.stage ∉ {won, lost} 且 owner_id = 交出人",
+      "baseline_source": "lead 与 opportunity 按 owner_id 分别计数并汇总金额（分）"
+    },
+    {
+      "id": "sop_todo",
+      "order": 3,
+      "name": "进行中的 SOP 待办",
+      "scope": "sop_task.status ∈ {pending, in_progress} 且 assignee_id = 交出人",
+      "baseline_source": "sop_task 按 assignee_id 计数"
+    },
+    {
+      "id": "quote_approval",
+      "order": 4,
+      "name": "未完成的报价与审批",
+      "scope": "quote.status ∈ {draft, submitted, approved} 且未转订单；approval_instance.status = pending 且发起人或当前审批人 = 交出人",
+      "baseline_source": "quote 与 approval_instance 按 union 去重计数"
+    },
+    {
+      "id": "event",
+      "order": 5,
+      "name": "活动负责事项",
+      "scope": "event.status ∈ {planning, recruiting, running} 且 owner_id = 交出人",
+      "baseline_source": "event 按 owner_id 计数，报名名单按 event 汇总"
+    },
+    {
+      "id": "knowledge_doc",
+      "order": 6,
+      "name": "知识库中由其负责的文档",
+      "scope": "kb_doc.owner_id = 交出人，含 published 与 draft",
+      "baseline_source": "kb_doc 按 owner_id 计数，草稿单列"
+    }
+  ],
+  "steps": [
+    {
+      "step_id": "S01",
+      "order": 1,
+      "name": "发起交接单并写入截止时刻",
+      "category": null,
+      "owner_role": "hrbp",
+      "participants": [
+        "handover_from",
+        "supervisor"
+      ],
+      "inputs": [
+        "hr.offboarding.confirmed 事件（含离职确认时刻 T0 与员工工号）",
+        "员工档案与部门归属"
+      ],
+      "sla": {
+        "hours": 2,
+        "deadline_working_day": 1,
+        "clock_start": "event_received"
+      },
+      "on_failure": {
+        "action": "事件重复投递按 event_id 幂等，返回已创建的 handover_id；缺字段进入人工补录队列",
+        "retry_limit": 5,
+        "escalate_to": "hrbp"
+      }
+    },
+    {
+      "step_id": "S02",
+      "order": 2,
+      "name": "账号冻结与资产基线快照",
+      "category": null,
+      "owner_role": "it_admin",
+      "participants": [
+        "hrbp"
+      ],
+      "inputs": [
+        "交接单号",
+        "员工账号与权限清单"
+      ],
+      "sla": {
+        "hours": 2,
+        "deadline_working_day": 1,
+        "clock_start": "step_ready"
+      },
+      "on_failure": {
+        "action": "冻结失败回滚为未冻结并告警；快照失败不阻断流程，按次日重算基线",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S10",
+      "order": 3,
+      "name": "交接负责的会员企业",
+      "category": "member_enterprise",
+      "owner_role": "handover_from",
+      "participants": [
+        "handover_to",
+        "supervisor"
+      ],
+      "inputs": [
+        "会员企业清单（含企业 ID、签约状态、名下未结商机数）",
+        "资产基线数量"
+      ],
+      "confirm": {
+        "by_role": "handover_to",
+        "action": "接收人在「会员企业 → 我的企业」核对条数与基线一致后，进入交接工作台勾选全部条目并二次输入企业总数，系统校验一致后批量确认",
+        "evidence": "handover_item.confirm_by / confirm_at + 审计事件 handover.enterprise.confirmed",
+        "within_hours": 8
+      },
+      "transfer": {
+        "mode": "batch",
+        "endpoint": "POST /api/v1/handover/{handover_id}/transfer",
+        "page_action": "交接工作台 → 批量移交 → 按负责人筛选 → 全选 → 选择接收人 → 提交",
+        "batch_limit": 200,
+        "idempotency": {
+          "key": "handover_id:member_enterprise:to_user_id:batch_no",
+          "behavior": "相同 key 重复提交返回首次结果并置 replayed=true，不重复改 owner、不重复写审计；分批重试 batch_no 必须递增",
+          "retry_safe": true
+        }
+      },
+      "sla": {
+        "hours": 3,
+        "deadline_working_day": 2,
+        "clock_start": "step_ready"
+      },
+      "on_incomplete": {
+        "action": "截止时刻未确认的企业由主管批量改挂本人，item 置 forced；5 个工作日内主管须指定最终负责人，否则升级部门负责人",
+        "escalate_to": "supervisor",
+        "after_hours": 24,
+        "fallback_owner": "supervisor"
+      },
+      "on_failure": {
+        "action": "保留已成功批次，按 idempotency key 重试失败批次；连续失败 3 次转人工",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S11",
+      "order": 4,
+      "name": "交接未结线索与商机",
+      "category": "lead_opportunity",
+      "owner_role": "handover_from",
+      "participants": [
+        "handover_to",
+        "supervisor"
+      ],
+      "inputs": [
+        "线索清单（来源渠道、状态）",
+        "商机清单（阶段、预计金额、审批状态）",
+        "金额合计（分）"
+      ],
+      "confirm": {
+        "by_role": "handover_to",
+        "action": "接收人在「商机 → 我的商机」核对条数与金额合计，一致后批量确认；不一致时禁止批量确认，须逐条处理差异并记 AMOUNT_MISMATCH",
+        "evidence": "opportunity.handover_confirmed_at + 逐条差异记录 AMOUNT_MISMATCH",
+        "within_hours": 8
+      },
+      "transfer": {
+        "mode": "batch",
+        "endpoint": "POST /api/v1/handover/{handover_id}/transfer（category=lead 与 category=opportunity 分两次提交）",
+        "page_action": "交接工作台 → 批量移交 → 线索页签、商机页签分别提交",
+        "batch_limit": 100,
+        "idempotency": {
+          "key": "handover_id:category:to_user_id:batch_no",
+          "behavior": "category 参与 key 计算，线索与商机互不误判；重复 key 返回首次结果",
+          "retry_safe": true
+        }
+      },
+      "sla": {
+        "hours": 3,
+        "deadline_working_day": 2,
+        "clock_start": "step_ready"
+      },
+      "on_incomplete": {
+        "action": "审批中的折扣商机先由主管撤回审批再转移；未转移的线索与商机由主管强制接管，50 万元以上商机 24 小时内须部门负责人复核交接说明",
+        "escalate_to": "supervisor",
+        "after_hours": 24,
+        "fallback_owner": "supervisor"
+      },
+      "on_failure": {
+        "action": "保留已成功批次，按 idempotency key 重试失败批次；连续失败 3 次转人工",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S12",
+      "order": 5,
+      "name": "交接进行中的 SOP 待办",
+      "category": "sop_todo",
+      "owner_role": "handover_from",
+      "participants": [
+        "handover_to",
+        "supervisor"
+      ],
+      "inputs": [
+        "待办清单（sop_code、状态、SLA 剩余时长、协办部门）"
+      ],
+      "confirm": {
+        "by_role": "handover_to",
+        "action": "接收人在「SOP 工作台 → 我的待办」逐条点「开始处理」，或勾选后批量确认；系统校验本次确认数 + 已确认数 = 清单数，不等则拒绝并列出差额",
+        "evidence": "sop_task.assignee_confirmed_at + 批量确认记录",
+        "within_hours": 8
+      },
+      "transfer": {
+        "mode": "batch",
+        "endpoint": "PATCH /api/v1/sop/tasks/batch-reassign",
+        "page_action": "SOP 工作台 → 待办列表 → 批量改派 → 选择接收人 → 填写原因",
+        "batch_limit": 500,
+        "idempotency": {
+          "key": "task_id + assignee_id（逐条幂等）",
+          "behavior": "已完成改派的任务计入 skipped，不报错；重复提交同一批返回 skipped 全量，客户端按成功处理",
+          "retry_safe": true
+        }
+      },
+      "sla": {
+        "hours": 3,
+        "deadline_working_day": 2,
+        "clock_start": "step_ready"
+      },
+      "on_incomplete": {
+        "action": "未确认的待办改派主管，1 个工作日内二次分派；对外有时限承诺的待办必须在截止前改派，不允许压到主管名下过夜",
+        "escalate_to": "supervisor",
+        "after_hours": 24,
+        "fallback_owner": "supervisor"
+      },
+      "on_failure": {
+        "action": "保留已成功批次，按 idempotency key 重试失败批次；连续失败 3 次转人工",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S13",
+      "order": 6,
+      "name": "交接未完成的报价与审批",
+      "category": "quote_approval",
+      "owner_role": "handover_from",
+      "participants": [
+        "handover_to",
+        "supervisor"
+      ],
+      "inputs": [
+        "报价清单（版本号、有效期、折扣权限）",
+        "审批实例清单（当前节点、发起人）"
+      ],
+      "confirm": {
+        "by_role": "handover_to",
+        "action": "接收人核对报价版本与有效期后逐单点「接收并继续」，并在「审批中心 → 待我审批」确认实例已可见；仅改报价负责人未改审批人的不算确认",
+        "evidence": "quote.handover_confirmed_at + approval_instance.delegate 记录",
+        "within_hours": 8
+      },
+      "transfer": {
+        "mode": "batch",
+        "endpoint": "POST /api/v1/quotes/{quote_id}/reassign 与 POST /api/v1/approvals/{instance_id}/delegate",
+        "page_action": "报价单详情 → 更多 → 更换负责人；审批中心 → 转办（单批 ≤ 50 单）",
+        "batch_limit": 50,
+        "idempotency": {
+          "key": "quote_id + to_user_id；instance_id + to_user_id + instance_version",
+          "behavior": "审批转办重复调用返回 409 ALREADY_DELEGATED，客户端按已转办处理；报价换负责人同参重复提交返回首次结果",
+          "retry_safe": true
+        }
+      },
+      "sla": {
+        "hours": 3,
+        "deadline_working_day": 2,
+        "clock_start": "step_ready"
+      },
+      "on_incomplete": {
+        "action": "截止时刻未转办的报价由系统自动改派主管并告警财务；审批实例由主管执行管理员转办；报价已过有效期的一律重新发起",
+        "escalate_to": "supervisor",
+        "after_hours": 12,
+        "fallback_owner": "supervisor"
+      },
+      "on_failure": {
+        "action": "保留已成功批次，按 idempotency key 重试失败批次；连续失败 3 次转人工",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S14",
+      "order": 7,
+      "name": "交接活动负责事项",
+      "category": "event",
+      "owner_role": "handover_from",
+      "participants": [
+        "handover_to",
+        "supervisor"
+      ],
+      "inputs": [
+        "活动清单（状态、开始时间、场地、供应商、预算余额）",
+        "报名名单与核销进度"
+      ],
+      "confirm": {
+        "by_role": "handover_to",
+        "action": "接收人逐场点「接手」并填写交接说明；进行中的活动须主管现场或线上口头确认后接收人再点「接手」，系统记录双人确认时间；名单以条数一致 + 抽检 3 条联系方式为确认条件",
+        "evidence": "event.owner_id 变更记录 + handover_note + 双人确认时间戳",
+        "within_hours": 8
+      },
+      "transfer": {
+        "mode": "batch",
+        "endpoint": "POST /api/v1/events/{event_id}/owner（If-Match: version）与 POST /api/v1/events/{event_id}/registrations/transfer",
+        "page_action": "活动详情 → 更换负责人；活动 → 报名名单 → 批量转移",
+        "batch_limit": 1000,
+        "idempotency": {
+          "key": "event_id + version；event_id + to_user_id + batch_no（名单）",
+          "behavior": "负责人变更用版本号乐观锁，同版本重复提交第二次返回 412 并附当前版本，刷新后重试；名单转移按 key 幂等",
+          "retry_safe": true
+        }
+      },
+      "sla": {
+        "hours": 3,
+        "deadline_working_day": 3,
+        "clock_start": "step_ready"
+      },
+      "on_incomplete": {
+        "action": "未接手的活动由主管接管；距开始不足 48 小时仍无人接管的升级部门负责人并启动应急预案；供应商付款前财务二次核对负责人",
+        "escalate_to": "supervisor",
+        "after_hours": 12,
+        "fallback_owner": "supervisor"
+      },
+      "on_failure": {
+        "action": "保留已成功批次，按 idempotency key 重试失败批次；连续失败 3 次转人工",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S15",
+      "order": 8,
+      "name": "交接知识库文档",
+      "category": "knowledge_doc",
+      "owner_role": "handover_from",
+      "participants": [
+        "handover_to",
+        "supervisor"
+      ],
+      "inputs": [
+        "文档清单（标题、状态、版本、可见范围、是否含客户数据）"
+      ],
+      "confirm": {
+        "by_role": "handover_to",
+        "action": "双确认：接收人逐篇点「接收维护」，知识库管理员抽检不少于 10%（且不少于 3 篇）后点「抽检通过」，两者齐全才算确认",
+        "evidence": "kb_doc.owner_id 变更历史 + 抽检记录（抽检人、抽检篇数、结论）",
+        "within_hours": 8
+      },
+      "transfer": {
+        "mode": "batch",
+        "endpoint": "POST /api/v1/kb/docs/batch-owner",
+        "page_action": "知识库 → 我的文档 → 批量移交（可勾选含草稿）",
+        "batch_limit": 200,
+        "idempotency": {
+          "key": "doc_id + to_user_id",
+          "behavior": "已转移文档计入 skipped；转移只追加 owner 变更历史，不改变文档版本号",
+          "retry_safe": true
+        }
+      },
+      "sla": {
+        "hours": 3,
+        "deadline_working_day": 3,
+        "clock_start": "step_ready"
+      },
+      "on_incomplete": {
+        "action": "未确认的文档由知识库管理员托管 30 天，到期进入归档评审；含客户数据文档托管期内收紧为部门内可见",
+        "escalate_to": "supervisor",
+        "after_hours": 48,
+        "fallback_owner": "supervisor"
+      },
+      "on_failure": {
+        "action": "保留已成功批次，按 idempotency key 重试失败批次；连续失败 3 次转人工",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    },
+    {
+      "step_id": "S90",
+      "order": 9,
+      "name": "三方签署交接确认单",
+      "category": null,
+      "owner_role": "supervisor",
+      "participants": [
+        "handover_from",
+        "handover_to",
+        "hrbp"
+      ],
+      "inputs": [
+        "交接确认单（六类汇总）",
+        "交接清单与明细 CSV",
+        "延期与代签审批记录（如有）"
+      ],
+      "sla": {
+        "hours": 1,
+        "deadline_working_day": 3,
+        "clock_start": "all_items_confirmed"
+      },
+      "on_failure": {
+        "action": "任一方驳回则退回交接中，未确认项重新确认；倒序签署标记 order_violation 由 HRBP 复核",
+        "retry_limit": 2,
+        "escalate_to": "hrbp"
+      }
+    },
+    {
+      "step_id": "S91",
+      "order": 10,
+      "name": "归档与权限回收",
+      "category": null,
+      "owner_role": "hrbp",
+      "participants": [
+        "it_admin"
+      ],
+      "inputs": [
+        "已生效的交接确认单",
+        "归档编号规则"
+      ],
+      "sla": {
+        "hours": 1,
+        "deadline_working_day": 3,
+        "clock_start": "confirm_effective"
+      },
+      "on_failure": {
+        "action": "归档失败保留原始记录并重试；权限回收失败按高优先级告警，24 小时内人工处理",
+        "retry_limit": 3,
+        "escalate_to": "it_admin"
+      }
+    }
+  ],
+  "signoff": {
+    "order": [
+      "handover_from",
+      "handover_to",
+      "supervisor"
+    ],
+    "required_roles": [
+      "handover_from",
+      "handover_to",
+      "supervisor"
+    ],
+    "per_signer_fields": [
+      "name",
+      "employee_no",
+      "signature",
+      "signed_at",
+      "conclusion",
+      "comment"
+    ],
+    "conclusion_values": [
+      "通过",
+      "有条件通过",
+      "驳回"
+    ],
+    "effective_when": [
+      "三方签署齐全且主管为最后签署人",
+      "六类交接项状态均为已确认、强制接管或不适用",
+      "三方签字时间均不晚于 deadline_at",
+      "结论为通过或有条件通过"
+    ],
+    "reject_rule": "任一方驳回则退回交接中，deadline 不顺延；延期须走 4.4 单独审批"
+  },
+  "escalation": [
+    {
+      "level": 1,
+      "trigger": "第 1 个工作日 12:00 无任何转移记录",
+      "after_hours": 4,
+      "notify_roles": [
+        "handover_from",
+        "handover_to",
+        "supervisor"
+      ],
+      "action": "提醒三方并抄送主管"
+    },
+    {
+      "level": 2,
+      "trigger": "第 2 个工作日 12:00 完成度低于 80%",
+      "after_hours": 12,
+      "notify_roles": [
+        "supervisor",
+        "handover_to"
+      ],
+      "action": "主管介入并指定代管人"
+    },
+    {
+      "level": 3,
+      "trigger": "截止时刻 18:00 未完成",
+      "after_hours": 24,
+      "notify_roles": [
+        "supervisor",
+        "hrbp"
+      ],
+      "action": "主管强制接管未完成项，确认单记 forced 并纳入当期考核"
+    },
+    {
+      "level": 4,
+      "trigger": "逾期 1 个工作日仍未闭环",
+      "after_hours": 32,
+      "notify_roles": [
+        "supervisor",
+        "hrbp"
+      ],
+      "action": "部门负责人与 HR 负责人介入，冻结该部门新交接单发起"
+    }
+  ]
+}

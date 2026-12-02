@@ -1,0 +1,213 @@
+openapi: 3.1.0
+info:
+  title: 会员空间平台 · 离职交接转移接口契约
+  version: 1.0.0
+  description: |
+    SOP-HR-OFFBOARD-019 涉及的六类交接项转移接口。本仓库不含业务实现，
+    mocks/handover_api_stub.py 按本契约提供仅标准库的接口桩，用于联调与幂等用例。
+    金额一律以分存整数；所有写接口必须携带 Idempotency-Key。
+servers:
+  - url: https://api.member-space.internal/v1
+    description: 客户私有化部署环境（示意地址，交付物不含真实域名）
+paths:
+  /handover/{handover_id}/transfer:
+    post:
+      summary: 批量转移会员企业 / 线索 / 商机
+      parameters:
+        - $ref: '#/components/parameters/HandoverId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '200':
+          description: 首次提交或幂等重放；重放时 replayed=true 且 transfer_id 与首次一致
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        '400':
+          description: 缺少幂等键或请求体非法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 同一幂等键携带不同请求体（IDEMPOTENCY_KEY_REUSED），或企业名下存在未结商机（OPEN_OPPORTUNITY_EXISTS）
+        '413':
+          description: 单批条数超过 batch_limit（BATCH_TOO_LARGE）
+        '422':
+          description: 未知类别（UNKNOWN_CATEGORY）
+    get:
+      summary: 查询某交接单下的转移记录
+      parameters:
+        - $ref: '#/components/parameters/HandoverId'
+      responses:
+        '200':
+          description: 转移记录列表
+  /sop/tasks/batch-reassign:
+    patch:
+      summary: 批量改派 SOP 待办
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_ids, assignee_id, reason]
+              properties:
+                task_ids:
+                  type: array
+                  maxItems: 500
+                  items: { type: string }
+                assignee_id: { type: string }
+                reason: { type: string, minLength: 4 }
+      responses:
+        '200':
+          description: 逐条幂等：已属于接收人的任务计入 skipped
+  /quotes/{quote_id}/reassign:
+    post:
+      summary: 更换报价负责人
+      parameters:
+        - name: quote_id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_user_id]
+              properties:
+                to_user_id: { type: string }
+      responses:
+        '200': { description: 更换成功或幂等重放 }
+  /approvals/{instance_id}/delegate:
+    post:
+      summary: 审批实例转办
+      parameters:
+        - name: instance_id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_user_id, instance_version]
+              properties:
+                to_user_id: { type: string }
+                instance_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: 转办成功或已转办（幂等重放） }
+        '409': { description: 已转办（ALREADY_DELEGATED） }
+  /events/{event_id}/owner:
+    post:
+      summary: 变更活动负责人（乐观锁）
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: If-Match
+          in: header
+          required: true
+          description: 活动当前版本号
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_user_id, handover_note]
+              properties:
+                to_user_id: { type: string }
+                handover_note: { type: string, minLength: 10 }
+      responses:
+        '200': { description: 变更成功 }
+        '412': { description: 版本冲突，返回当前版本 }
+  /kb/docs/batch-owner:
+    post:
+      summary: 批量移交知识库文档
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doc_ids, owner_id]
+              properties:
+                doc_ids:
+                  type: array
+                  maxItems: 200
+                  items: { type: string }
+                owner_id: { type: string }
+                include_drafts: { type: boolean, default: true }
+      responses:
+        '200': { description: 逐篇幂等，已转移文档计入 skipped }
+components:
+  parameters:
+    HandoverId:
+      name: handover_id
+      in: path
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 由 handover_id、category、to_user_id、batch_no 拼接，单批次内不可复用
+      schema: { type: string, minLength: 8 }
+  schemas:
+    TransferRequest:
+      type: object
+      additionalProperties: false
+      required: [category, to_user_id, ids]
+      properties:
+        category:
+          type: string
+          enum: [member_enterprise, lead, opportunity, sop_todo, quote, approval, event, event_registration, knowledge_doc]
+        to_user_id: { type: string }
+        ids:
+          type: array
+          minItems: 1
+          items: { type: string }
+    TransferResponse:
+      type: object
+      required: [transfer_id, handover_id, category, to_user_id, accepted, skipped, replayed, items]
+      properties:
+        transfer_id: { type: string }
+        handover_id: { type: string }
+        category: { type: string }
+        to_user_id: { type: string }
+        accepted: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0 }
+        replayed: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [item_id, status]
+            properties:
+              item_id: { type: string }
+              status: { type: string, enum: [transferred, skipped, forced] }
+    Error:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+        message: { type: string }

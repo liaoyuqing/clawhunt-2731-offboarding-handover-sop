@@ -1,0 +1,152 @@
+﻿### 周五确认，跨周末
+$ python -X utf8 tools/workday_deadline.py --confirmed-at 2026-12-04T16:30:00+08:00
+{
+  "confirmed_at": "2026-12-04T16:30:00+08:00",
+  "timezone": "UTC+08:00",
+  "working_days": 3,
+  "start_date": "2026-12-05",
+  "counted_working_days": [
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09"
+  ],
+  "deadline_date": "2026-12-09",
+  "deadline_at": "2026-12-09T18:00:00+08:00",
+  "hours_per_working_day": 8,
+  "total_hours": 24,
+  "calendar_source": "weekend_only",
+  "holidays": [],
+  "makeup_workdays": []
+}
+EXIT=0
+
+### 周三确认，跨周末
+$ python -X utf8 tools/workday_deadline.py --confirmed-at 2026-12-02T09:00:00+08:00
+{
+  "confirmed_at": "2026-12-02T09:00:00+08:00",
+  "timezone": "UTC+08:00",
+  "working_days": 3,
+  "start_date": "2026-12-03",
+  "counted_working_days": [
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-07"
+  ],
+  "deadline_date": "2026-12-07",
+  "deadline_at": "2026-12-07T18:00:00+08:00",
+  "hours_per_working_day": 8,
+  "total_hours": 24,
+  "calendar_source": "weekend_only",
+  "holidays": [],
+  "makeup_workdays": []
+}
+EXIT=0
+
+### 跨月 + 元旦假期
+$ python -X utf8 tools/workday_deadline.py --confirmed-at 2026-12-30T10:00:00+08:00 --holidays 2027-01-01
+{
+  "confirmed_at": "2026-12-30T10:00:00+08:00",
+  "timezone": "UTC+08:00",
+  "working_days": 3,
+  "start_date": "2026-12-31",
+  "counted_working_days": [
+    "2026-12-31",
+    "2027-01-04",
+    "2027-01-05"
+  ],
+  "deadline_date": "2027-01-05",
+  "deadline_at": "2027-01-05T18:00:00+08:00",
+  "hours_per_working_day": 8,
+  "total_hours": 24,
+  "calendar_source": "weekend_plus_overrides",
+  "holidays": [
+    "2027-01-01"
+  ],
+  "makeup_workdays": []
+}
+EXIT=0
+
+### 国庆长假
+$ python -X utf8 tools/workday_deadline.py --confirmed-at 2026-09-30T15:00:00+08:00 --holidays 2026-10-01,2026-10-02,2026-10-03,2026-10-04,2026-10-05,2026-10-06,2026-10-07
+{
+  "confirmed_at": "2026-09-30T15:00:00+08:00",
+  "timezone": "UTC+08:00",
+  "working_days": 3,
+  "start_date": "2026-10-01",
+  "counted_working_days": [
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-12"
+  ],
+  "deadline_date": "2026-10-12",
+  "deadline_at": "2026-10-12T18:00:00+08:00",
+  "hours_per_working_day": 8,
+  "total_hours": 24,
+  "calendar_source": "weekend_plus_overrides",
+  "holidays": [
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-03",
+    "2026-10-04",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07"
+  ],
+  "makeup_workdays": []
+}
+EXIT=0
+
+### 调休补班日计入
+$ python -X utf8 tools/workday_deadline.py --confirmed-at 2026-10-08T09:00:00+08:00 --holidays 2026-10-01,2026-10-02,2026-10-03,2026-10-04,2026-10-05,2026-10-06,2026-10-07 --makeup-workdays 2026-10-10
+{
+  "confirmed_at": "2026-10-08T09:00:00+08:00",
+  "timezone": "UTC+08:00",
+  "working_days": 3,
+  "start_date": "2026-10-09",
+  "counted_working_days": [
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-12"
+  ],
+  "deadline_date": "2026-10-12",
+  "deadline_at": "2026-10-12T18:00:00+08:00",
+  "hours_per_working_day": 8,
+  "total_hours": 24,
+  "calendar_source": "weekend_plus_overrides",
+  "holidays": [
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-03",
+    "2026-10-04",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07"
+  ],
+  "makeup_workdays": [
+    "2026-10-10"
+  ]
+}
+EXIT=0
+
+### 周六确认
+$ python -X utf8 tools/workday_deadline.py --confirmed-at 2026-12-05T10:00:00+08:00
+{
+  "confirmed_at": "2026-12-05T10:00:00+08:00",
+  "timezone": "UTC+08:00",
+  "working_days": 3,
+  "start_date": "2026-12-06",
+  "counted_working_days": [
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09"
+  ],
+  "deadline_date": "2026-12-09",
+  "deadline_at": "2026-12-09T18:00:00+08:00",
+  "hours_per_working_day": 8,
+  "total_hours": 24,
+  "calendar_source": "weekend_only",
+  "holidays": [],
+  "makeup_workdays": []
+}
+EXIT=0
+

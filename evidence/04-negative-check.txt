@@ -1,0 +1,25 @@
+﻿删除 spec 中「活动负责事项」步骤后重新校验，验证断言确实生效：
+$ python tools/validate_steps.py --steps <临时副本：E:\Temp\handover-steps-broken.json>
+== 校验目标 ==
+steps  : E:/Temp/handover-steps-broken.json
+schema : spec/handover-steps.schema.json
+sop_id : SOP-HR-OFFBOARD-019  version 1.0.0
+steps  : 9 条（类别步骤 5 条），角色 6 个
+
+== 检查项 ==
+[PASS] C01 schema 自身合法 —— Draft 2020-12，11 个 $defs
+[FAIL] C02 步骤 JSON 通过 schema —— 共 1 处不符合 schema：steps[minItems]
+[PASS] C03 六类交接项齐备且顺序稳定 —— 六类：负责的会员企业 / 未结线索与商机 / 进行中的 SOP 待办 / 未完成的报价与审批 / 活动负责事项 / 知识库中由其负责的文档
+[FAIL] C04 每类恰有一个类别步骤 —— 类别步骤覆盖不完整：['member_enterprise', 'lead_opportunity', 'sop_todo', 'quote_approval', 'knowledge_doc']
+[PASS] C05 每类写明接收人确认方式 —— 每类均由角色表内角色确认，且写明动作与留痕证据
+[PASS] C06 每类写明系统批量转移与幂等 —— 六类均有接口 + 页面动作 + 幂等键 + 重试安全声明
+[PASS] C07 每类写明未完成处理与代管 —— 六类均有未完成处理、升级对象与代管人
+[FAIL] C08 总时限等于 3 个工作日 —— 步骤时限合计 21 工时，应等于 24
+[FAIL] C09 步骤编号唯一且顺序连续 —— order 应为 1..N 连续，实际 [1, 2, 3, 4, 5, 6, 8, 9, 10]
+[PASS] C10 角色引用全部有效 —— 所有步骤责任角色与参与角色均在角色表内
+[PASS] C11 三方签署顺序与生效条件完整 —— 交出人 → 接收人 → 主管，4 条生效条件
+[PASS] C12 升级路径含截止时刻强制接管 —— 4 级升级路径，L3 覆盖截止时刻
+
+== 结果 ==
+FAIL 8/12 通过，失败 4
+EXIT=1

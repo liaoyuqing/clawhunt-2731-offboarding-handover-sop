@@ -1,0 +1,25 @@
+﻿test_batch_limit_enforced (test_mock_idempotency.IdempotencyTests.test_batch_limit_enforced) ... ok
+test_first_and_replayed_transfer (test_mock_idempotency.IdempotencyTests.test_first_and_replayed_transfer) ... ok
+test_healthz (test_mock_idempotency.IdempotencyTests.test_healthz) ... ok
+test_missing_key_rejected (test_mock_idempotency.IdempotencyTests.test_missing_key_rejected) ... ok
+test_reused_key_with_different_payload_rejected (test_mock_idempotency.IdempotencyTests.test_reused_key_with_different_payload_rejected) ... ok
+test_transfer_list (test_mock_idempotency.IdempotencyTests.test_transfer_list) ... ok
+test_unknown_category_rejected (test_mock_idempotency.IdempotencyTests.test_unknown_category_rejected) ... ok
+test_calendar_source_flag (test_workday_deadline.DeadlineTests.test_calendar_source_flag) ... ok
+test_cross_month_with_new_year_holiday (test_workday_deadline.DeadlineTests.test_cross_month_with_new_year_holiday) ... ok
+test_custom_cutoff_time (test_workday_deadline.DeadlineTests.test_custom_cutoff_time) ... ok
+test_friday_confirm_cross_weekend (test_workday_deadline.DeadlineTests.test_friday_confirm_cross_weekend) ... ok
+test_invalid_working_days_rejected (test_workday_deadline.DeadlineTests.test_invalid_working_days_rejected) ... ok
+test_makeup_workday_counts_as_working_day (test_workday_deadline.DeadlineTests.test_makeup_workday_counts_as_working_day) ... ok
+test_midnight_boundary (test_workday_deadline.DeadlineTests.test_midnight_boundary) ... ok
+test_naive_input_treated_as_utc8 (test_workday_deadline.DeadlineTests.test_naive_input_treated_as_utc8) ... ok
+test_national_day_block (test_workday_deadline.DeadlineTests.test_national_day_block) ... ok
+test_saturday_confirm (test_workday_deadline.DeadlineTests.test_saturday_confirm) ... ok
+test_utc_input_converted_to_utc8 (test_workday_deadline.DeadlineTests.test_utc_input_converted_to_utc8) ... ok
+test_wednesday_confirm_cross_weekend (test_workday_deadline.DeadlineTests.test_wednesday_confirm_cross_weekend) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.547s
+
+OK
+EXIT=0

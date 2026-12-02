@@ -1,0 +1,4 @@
+﻿os: Windows (PowerShell 5.1.26100.9818)
+python 3.11.9
+jsonschema 4.23.0
+command: python tools/validate_steps.py

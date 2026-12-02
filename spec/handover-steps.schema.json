@@ -1,0 +1,586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:clawhunt:sop-019:handover-steps:1.0.0",
+  "title": "员工离职交接步骤定义",
+  "description": "会员空间平台员工离职交接 SOP 的可校验步骤定义：六类交接项、接收人确认方式、系统批量转移操作、幂等要求与 3 个工作日时限。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sop_id",
+    "version",
+    "title",
+    "timezone",
+    "effective_date",
+    "deadline",
+    "roles",
+    "categories",
+    "steps",
+    "signoff",
+    "escalation"
+  ],
+  "properties": {
+    "sop_id": {
+      "type": "string",
+      "pattern": "^SOP-HR-OFFBOARD-[0-9]{3}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 6
+    },
+    "timezone": {
+      "const": "Asia/Shanghai"
+    },
+    "effective_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "deadline": {
+      "$ref": "#/$defs/deadline"
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "$ref": "#/$defs/role"
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "signoff": {
+      "$ref": "#/$defs/signoff"
+    },
+    "escalation": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "$ref": "#/$defs/escalation"
+      }
+    }
+  },
+  "$defs": {
+    "deadline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "working_days",
+        "hours_per_working_day",
+        "total_hours",
+        "start_event",
+        "start_rule",
+        "cutoff_local_time",
+        "calendar"
+      ],
+      "properties": {
+        "working_days": {
+          "const": 3
+        },
+        "hours_per_working_day": {
+          "const": 8
+        },
+        "total_hours": {
+          "const": 24
+        },
+        "start_event": {
+          "const": "hr_offboarding_confirmed"
+        },
+        "start_rule": {
+          "enum": [
+            "next_calendar_day_00_00"
+          ]
+        },
+        "cutoff_local_time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "calendar": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exclude_weekend_days",
+            "holidays_param",
+            "makeup_workdays_param",
+            "timezone_note"
+          ],
+          "properties": {
+            "exclude_weekend_days": {
+              "type": "array",
+              "minItems": 2,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "MON",
+                  "TUE",
+                  "WED",
+                  "THU",
+                  "FRI",
+                  "SAT",
+                  "SUN"
+                ]
+              }
+            },
+            "holidays_param": {
+              "type": "string",
+              "minLength": 8
+            },
+            "makeup_workdays_param": {
+              "type": "string",
+              "minLength": 8
+            },
+            "timezone_note": {
+              "type": "string",
+              "minLength": 8
+            }
+          }
+        }
+      }
+    },
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "responsibilities"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,31}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2
+        },
+        "kind": {
+          "enum": [
+            "employee",
+            "internal",
+            "external"
+          ]
+        },
+        "responsibilities": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 4
+          }
+        }
+      }
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "order",
+        "name",
+        "scope",
+        "baseline_source"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "member_enterprise",
+            "lead_opportunity",
+            "sop_todo",
+            "quote_approval",
+            "event",
+            "knowledge_doc"
+          ]
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "name": {
+          "type": "string",
+          "minLength": 4
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 10
+        },
+        "baseline_source": {
+          "type": "string",
+          "minLength": 6
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step_id",
+        "order",
+        "name",
+        "category",
+        "owner_role",
+        "participants",
+        "inputs",
+        "sla",
+        "on_failure"
+      ],
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "pattern": "^S[0-9]{2}$"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 4
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            null,
+            "member_enterprise",
+            "lead_opportunity",
+            "sop_todo",
+            "quote_approval",
+            "event",
+            "knowledge_doc"
+          ]
+        },
+        "owner_role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,31}$"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "confirm": {
+          "$ref": "#/$defs/confirm"
+        },
+        "transfer": {
+          "$ref": "#/$defs/transfer"
+        },
+        "sla": {
+          "$ref": "#/$defs/sla"
+        },
+        "on_incomplete": {
+          "$ref": "#/$defs/on_incomplete"
+        },
+        "on_failure": {
+          "$ref": "#/$defs/on_failure"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "category"
+            ],
+            "properties": {
+              "category": {
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "confirm",
+              "transfer",
+              "on_incomplete"
+            ]
+          }
+        }
+      ]
+    },
+    "confirm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by_role",
+        "action",
+        "evidence",
+        "within_hours"
+      ],
+      "properties": {
+        "by_role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,31}$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 20
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 8
+        },
+        "within_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 72
+        }
+      }
+    },
+    "transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "endpoint",
+        "page_action",
+        "batch_limit",
+        "idempotency"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "batch",
+            "single",
+            "batch_and_single"
+          ]
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 12
+        },
+        "page_action": {
+          "type": "string",
+          "minLength": 12
+        },
+        "batch_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "idempotency": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "behavior",
+            "retry_safe"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 8
+            },
+            "behavior": {
+              "type": "string",
+              "minLength": 20
+            },
+            "retry_safe": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "sla": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hours",
+        "deadline_working_day",
+        "clock_start"
+      ],
+      "properties": {
+        "hours": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 24
+        },
+        "deadline_working_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "clock_start": {
+          "enum": [
+            "event_received",
+            "step_ready",
+            "all_items_confirmed",
+            "confirm_effective"
+          ]
+        }
+      }
+    },
+    "on_incomplete": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "escalate_to",
+        "after_hours",
+        "fallback_owner"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 20
+        },
+        "escalate_to": {
+          "type": "string"
+        },
+        "after_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 72
+        },
+        "fallback_owner": {
+          "type": "string"
+        }
+      }
+    },
+    "on_failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "retry_limit",
+        "escalate_to"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 10
+        },
+        "retry_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "escalate_to": {
+          "type": "string"
+        }
+      }
+    },
+    "signoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order",
+        "required_roles",
+        "per_signer_fields",
+        "conclusion_values",
+        "effective_when",
+        "reject_rule"
+      ],
+      "properties": {
+        "order": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "required_roles": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "per_signer_fields": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "type": "string"
+          }
+        },
+        "conclusion_values": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "string"
+          }
+        },
+        "effective_when": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 8
+          }
+        },
+        "reject_rule": {
+          "type": "string",
+          "minLength": 12
+        }
+      }
+    },
+    "escalation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "trigger",
+        "after_hours",
+        "notify_roles",
+        "action"
+      ],
+      "properties": {
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "trigger": {
+          "type": "string",
+          "minLength": 8
+        },
+        "after_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+        },
+        "notify_roles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "type": "string",
+          "minLength": 8
+        }
+      }
+    }
+  }
+}
