@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     SOP-HR-OFFBOARD-019 涉及的六类交接项转移接口。本仓库不含业务实现，
-    mocks/handover_api_stub.py 按本契约提供仅标准库的接口桩，用于联调与幂等用例。
+    mocks/handover_api_fake.py 按本契约提供进程内假实现（无网络监听），用于联调与幂等用例。
     金额一律以分存整数；所有写接口必须携带 Idempotency-Key。
 servers:
   - url: https://api.member-space.internal/v1
@@ -180,7 +180,7 @@ components:
       properties:
         category:
           type: string
-          enum: [member_enterprise, lead, opportunity, sop_todo, quote, approval, event, event_registration, knowledge_doc]
+          enum: [member_enterprise, lead, opportunity, sop_task, quote, approval, event, event_registration, knowledge_doc]
         to_user_id: { type: string }
         ids:
           type: array

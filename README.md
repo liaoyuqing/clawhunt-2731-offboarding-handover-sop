@@ -1,6 +1,6 @@
 # 会员空间平台 · 员工离职交接 SOP（SOP-HR-OFFBOARD-019）
 
-本仓库是「员工离职交接 SOP：交接清单与时限」的完整交付：**流程文档 + 交接清单模板 + 交接步骤 JSON + 交接确认单**，附可运行的 JSON 校验器、工作日时限计算器、接口桩与用例。
+本仓库是「员工离职交接 SOP：交接清单与时限」的完整交付：**流程文档 + 交接清单模板 + 交接步骤 JSON + 交接确认单**，附可运行的 JSON 校验器、工作日时限计算器、进程内接口假实现与用例。
 
 - 交接项 6 类，每类写明接收人确认方式、系统批量转移操作（接口 + 页面动作 + 幂等要求）与未完成处理；
 - 时限 3 个工作日，起算点、工作日日历口径、截止时刻、延期与升级全部可计算、可校验；
@@ -17,7 +17,7 @@
     spec/handover-api.openapi.yaml    六类转移接口与转办接口的契约（OpenAPI 3.1）
     tools/validate_steps.py           schema 校验 + 业务断言（六类齐备、确认方式、转移操作、总时限）
     tools/workday_deadline.py         工作日时限计算：T0 → 第 3 个工作日 18:00
-    mocks/handover_api_stub.py        接口桩：仅标准库，实现转移接口与幂等语义
+    mocks/handover_api_fake.py        接口假实现：进程内、无网络，实现转移接口与幂等语义
     tests/                            时限用例 12 条 + 幂等用例 7 条
     evidence/                         实跑输出（校验、单测、时限样例、负例）
 
@@ -65,7 +65,7 @@
 | --- | --- | --- | --- | --- |
 | 负责的会员企业（member_enterprise） | S10 | 条数核对 + 二次输入总数后批量确认 | POST /api/v1/handover/{handover_id}/transfer | handover_id:category:to_user_id:batch_no |
 | 未结线索与商机（lead_opportunity） | S11 | 条数与金额合计核对，差异逐条处理 | 同上，线索与商机分两批 | handover_id:category:to_user_id:batch_no |
-| 进行中的 SOP 待办（sop_todo） | S12 | 逐条开始处理或批量确认，条数闭合 | PATCH /api/v1/sop/tasks/batch-reassign | task_id + assignee_id |
+| 进行中的 SOP 待办（sop_task） | S12 | 逐条开始处理或批量确认，条数闭合 | PATCH /api/v1/sop/tasks/batch-reassign | task_id + assignee_id |
 | 未完成的报价与审批（quote_approval） | S13 | 逐单接收 + 审批中心待办可见 | POST /quotes/{id}/reassign 与 /approvals/{id}/delegate | quote_id + to_user_id；instance_id + to_user_id + version |
 | 活动负责事项（event） | S14 | 逐场接手 + 交接说明，进行中需主管双确认 | POST /events/{id}/owner（If-Match）与名单转移 | event_id + version |
 | 知识库中由其负责的文档（knowledge_doc） | S15 | 接收人接收维护 + 管理员抽检 ≥10% | POST /kb/docs/batch-owner | doc_id + to_user_id |
@@ -86,10 +86,10 @@
 | --- | --- | --- |
 | HR 系统离职事件 | 消费 hr.offboarding.confirmed，取 T0 与员工工号 | docs/handover-sop.md 第 5 节 S01；spec/handover-steps.json 的 S01.inputs |
 | 会员、线索商机、SOP、报价审批、活动、知识库六个模块 | 提供批量改 owner / 改派 / 转办接口 | spec/handover-api.openapi.yaml |
-| 接口联调桩 | 未拿到真实接口前，用标准库桩提供同契约响应与幂等语义 | mocks/handover_api_stub.py（python mocks/handover_api_stub.py --port 8080 手动起服务） |
+| 接口假实现 | 未拿到真实接口前，用进程内实现提供同契约响应与幂等语义 | mocks/handover_api_fake.py（用例直接实例化 FakeHandoverApi，不监听端口、不建网络连接） |
 | 节假日日历 | 平台不内置节假日表，由调用方传入 holidays 与 makeup_workdays | tools/workday_deadline.py 的 --holidays / --makeup-workdays |
 
-桩的字段、错误码与真实接口一致；接入真实接口时只需替换 mocks/handover_api_stub.py 的实现，校验器与用例不用改。
+假实现的字段、错误码与真实接口一致；接入真实接口时只需把 mocks/handover_api_fake.py 换成真实客户端实现，校验器与用例不用改。
 
 ## 数据与合规
 

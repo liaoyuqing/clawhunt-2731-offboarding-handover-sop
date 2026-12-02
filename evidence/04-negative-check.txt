@@ -10,7 +10,7 @@ steps  : 9 条（类别步骤 5 条），角色 6 个
 [PASS] C01 schema 自身合法 —— Draft 2020-12，11 个 $defs
 [FAIL] C02 步骤 JSON 通过 schema —— 共 1 处不符合 schema：steps[minItems]
 [PASS] C03 六类交接项齐备且顺序稳定 —— 六类：负责的会员企业 / 未结线索与商机 / 进行中的 SOP 待办 / 未完成的报价与审批 / 活动负责事项 / 知识库中由其负责的文档
-[FAIL] C04 每类恰有一个类别步骤 —— 类别步骤覆盖不完整：['member_enterprise', 'lead_opportunity', 'sop_todo', 'quote_approval', 'knowledge_doc']
+[FAIL] C04 每类恰有一个类别步骤 —— 类别步骤覆盖不完整：['member_enterprise', 'lead_opportunity', 'sop_task', 'quote_approval', 'knowledge_doc']
 [PASS] C05 每类写明接收人确认方式 —— 每类均由角色表内角色确认，且写明动作与留痕证据
 [PASS] C06 每类写明系统批量转移与幂等 —— 六类均有接口 + 页面动作 + 幂等键 + 重试安全声明
 [PASS] C07 每类写明未完成处理与代管 —— 六类均有未完成处理、升级对象与代管人

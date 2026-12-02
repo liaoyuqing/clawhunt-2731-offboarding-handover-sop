@@ -98,7 +98,7 @@
       "baseline_source": "lead 与 opportunity 按 owner_id 分别计数并汇总金额（分）"
     },
     {
-      "id": "sop_todo",
+      "id": "sop_task",
       "order": 3,
       "name": "进行中的 SOP 待办",
       "scope": "sop_task.status ∈ {pending, in_progress} 且 assignee_id = 交出人",
@@ -277,7 +277,7 @@
       "step_id": "S12",
       "order": 5,
       "name": "交接进行中的 SOP 待办",
-      "category": "sop_todo",
+      "category": "sop_task",
       "owner_role": "handover_from",
       "participants": [
         "handover_to",

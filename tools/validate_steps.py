@@ -22,7 +22,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 REQUIRED_CATEGORIES = [
     'member_enterprise',
     'lead_opportunity',
-    'sop_todo',
+    'sop_task',
     'quote_approval',
     'event',
     'knowledge_doc',
