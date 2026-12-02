@@ -5,6 +5,7 @@ test_ping (test_handover_fake.IdempotencyTests.test_ping) ... ok
 test_reused_key_with_different_payload_rejected (test_handover_fake.IdempotencyTests.test_reused_key_with_different_payload_rejected) ... ok
 test_transfer_list (test_handover_fake.IdempotencyTests.test_transfer_list) ... ok
 test_unknown_category_rejected (test_handover_fake.IdempotencyTests.test_unknown_category_rejected) ... ok
+test_legacy_module_name_forwards_to_in_process_fake (test_mock_idempotency.LegacyAliasTests.test_legacy_module_name_forwards_to_in_process_fake) ... ok
 test_calendar_source_flag (test_workday_deadline.DeadlineTests.test_calendar_source_flag) ... ok
 test_cross_month_with_new_year_holiday (test_workday_deadline.DeadlineTests.test_cross_month_with_new_year_holiday) ... ok
 test_custom_cutoff_time (test_workday_deadline.DeadlineTests.test_custom_cutoff_time) ... ok
@@ -19,7 +20,7 @@ test_utc_input_converted_to_utc8 (test_workday_deadline.DeadlineTests.test_utc_i
 test_wednesday_confirm_cross_weekend (test_workday_deadline.DeadlineTests.test_wednesday_confirm_cross_weekend) ... ok
 
 ----------------------------------------------------------------------
-Ran 19 tests in 0.001s
+Ran 20 tests in 0.001s
 
 OK
 EXIT=0
